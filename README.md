@@ -111,16 +111,6 @@ To ensure proper service registration and config loading, start services in the 
 
 ---
 
-## E2E Test Suite
-
-To run the automated integration test suite covering authentication, product catalog, cart operations, checkout, payment simulation, webhook idempotency, failure scenarios, and gateway route protection:
-
-```powershell
-powershell.exe -ExecutionPolicy Bypass -File run_e2e_tests.ps1
-```
-
----
-
 ## Repository Structure
 
 ```
@@ -136,7 +126,6 @@ Scaler/
 ├── paymentService_backend/    # Payment Gateway Service
 ├── serviceDiscovery/          # Eureka Server
 ├── userService/               # Identity & Auth Service
-├── run_e2e_tests.ps1          # E2E Test Automation Script
 ├── .gitignore                 # Root Git Ignore rules
 └── README.md                  # Project Documentation
 ```
