@@ -1,0 +1,47 @@
+# Target & Build artifacts
+**/target/
+**/bin/
+**/out/
+*.class
+*.jar
+*.war
+*.ear
+
+# Maven
+.mvn/
+mvnw
+mvnw.cmd
+
+# IDE & Editor files
+.idea/
+*.iml
+*.iws
+*.ipr
+.classpath
+.project
+.settings/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Dynamic / Local Runtime test files
+headers.txt
+login.json
+cart.json
+inv.json
+checkout.json
+paytest.json
+12900_rev3.json
+
+# Backup / Legacy directories (not active microservices)
+userService20aug/
+servicediscovery12sep24/
+paymentservice/
+Back_Dev/
+Classes/
+ecom/
+
+# Logs & temp files
+*.log
+*.tmp
+*.bak
