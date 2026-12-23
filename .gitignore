@@ -45,3 +45,12 @@ ecom/
 *.log
 *.tmp
 *.bak
+
+# Local secrets and overrides
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.jks
+**/application-local.properties

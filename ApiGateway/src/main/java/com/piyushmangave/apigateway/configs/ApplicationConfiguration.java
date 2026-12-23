@@ -19,9 +19,9 @@ public class ApplicationConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(ReactiveJwtDecoder.class)
-    public ReactiveJwtDecoder jwtDecoder() {
+    public ReactiveJwtDecoder jwtDecoder(@org.springframework.beans.factory.annotation.Value("${JWT_SECRET}") String jwtSecret) {
         javax.crypto.SecretKey secretKey = new javax.crypto.spec.SecretKeySpec(
-                "secretKeyforKeepingSecretKeySCRT".getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256");
+                jwtSecret.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256");
         ReactiveJwtDecoder hs256Decoder = NimbusReactiveJwtDecoder.withSecretKey(secretKey)
                 .macAlgorithm(org.springframework.security.oauth2.jose.jws.MacAlgorithm.HS256)
                 .build();

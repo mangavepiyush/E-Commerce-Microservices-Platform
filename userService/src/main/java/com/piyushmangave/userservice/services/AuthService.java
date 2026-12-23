@@ -38,7 +38,7 @@ public class AuthService {
     private UserRepository userRepository;
     private final RoleRepository roleRepository;
     private BCryptPasswordEncoder bCryptPasswordEncoder;
-    private SecretKey key = Keys.hmacShaKeyFor("secretKeyforKeepingSecretKeySCRT".getBytes(StandardCharsets.UTF_8));
+    private final SecretKey key;
     private SessionRepository sessionRepository;
 
     @Value("${spring.mail.username}")
@@ -52,7 +52,8 @@ public class AuthService {
 
     public AuthService(UserRepository userRepository, RoleRepository roleRepository,
                        BCryptPasswordEncoder bCryptPasswordEncoder,
-                       SessionRepository sessionRepository) {
+                       SessionRepository sessionRepository, @Value("${JWT_SECRET}") String jwtSecret) {
+        this.key = Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.bCryptPasswordEncoder = bCryptPasswordEncoder;
@@ -171,7 +172,7 @@ public class AuthService {
     @Transactional
     public void logout(String token) {
 
-        System.out.println("Token received = " + token);
+
 
         Optional<Session> sessionOptional = sessionRepository.findByToken(token);
 
