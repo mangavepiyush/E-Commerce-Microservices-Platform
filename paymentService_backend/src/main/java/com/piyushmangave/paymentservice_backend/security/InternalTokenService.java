@@ -15,11 +15,15 @@ import java.util.List;
 @Service
 public class InternalTokenService {
 
-    private static final String SECRET_KEY = "secretKeyforKeepingSecretKeySCRT";
+    private final String jwtSecret;
+
+    public InternalTokenService(@org.springframework.beans.factory.annotation.Value("${JWT_SECRET}") String jwtSecret) {
+        this.jwtSecret = jwtSecret;
+    }
 
     public String generateInternalAdminToken() {
         try {
-            JWSSigner signer = new MACSigner(SECRET_KEY.getBytes(StandardCharsets.UTF_8));
+            JWSSigner signer = new MACSigner(jwtSecret.getBytes(StandardCharsets.UTF_8));
             JWTClaimsSet claimsSet = new JWTClaimsSet.Builder()
                     .claim("user_id", 0L)
                     .claim("roles", List.of("ROLE_ADMIN"))

@@ -28,7 +28,7 @@ public class PaymentWebhookService {
     private final InternalTokenService internalTokenService;
     private final KafkaTemplate<String, String> kafkaTemplate;
 
-    @Value("${razorpay.webhook.secret:dummy_webhook_secret}")
+    @Value("${razorpay.webhook.secret}")
     private String webhookSecret;
 
     @Value("${payment.gateway.simulation-enabled:false}")
@@ -52,7 +52,7 @@ public class PaymentWebhookService {
             return false;
         }
 
-        if (simulationEnabled && ("simulated_signature".equals(signature) || "dummy_webhook_secret".equals(webhookSecret))) {
+        if (simulationEnabled && "simulated_signature".equals(signature)) {
             return true;
         }
 

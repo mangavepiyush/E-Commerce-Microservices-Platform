@@ -121,7 +121,8 @@ public class OrderServiceDBImpl implements OrderService {
                         CreatePaymentLinkResponseDto.class
                 );
 
-                if (paymentLinkResponseDto != null && paymentLinkResponseDto.getUrl() != null) {
+                if (paymentLinkResponseDto != null && paymentLinkResponseDto.getUrl() != null
+                        && !paymentLinkResponseDto.getUrl().isBlank()) {
                     savedOrder.setPaymentLink(paymentLinkResponseDto.getUrl());
                     savedOrder.setOrderStatus(OrderStatus.PAYMENT_PENDING);
                 } else {

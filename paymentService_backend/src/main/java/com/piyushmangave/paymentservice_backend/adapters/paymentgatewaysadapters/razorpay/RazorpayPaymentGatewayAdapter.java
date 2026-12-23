@@ -16,51 +16,23 @@ public class RazorpayPaymentGatewayAdapter implements PaymentGatewayAdapter {
     @Value("${payment.gateway.simulation-enabled:false}")
     private boolean simulationEnabled;
 
-    @Value("${razorpay.api.key:dummyKey}")
-    private String razorpayApiKey;
-
     public RazorpayPaymentGatewayAdapter(RazorpayClient razorpayClient) {
         this.razorpayClient = razorpayClient;
     }
     @Override
-    public String createPaymentLink(String name, Long price, String email, Double amount) throws RazorpayException {
-        try {
-            JSONObject paymentLinkRequest = new JSONObject();
-            paymentLinkRequest.put("amount", (long)(amount * 100)); // Razorpay expects amount in paise
-            paymentLinkRequest.put("currency","INR");
-            paymentLinkRequest.put("accept_partial",true);
-            paymentLinkRequest.put("first_min_partial_amount",100);
-            paymentLinkRequest.put("expire_by", (System.currentTimeMillis() / 1000) + 900); // 15 minutes in seconds
-            paymentLinkRequest.put("reference_id", price.toString());
-            paymentLinkRequest.put("description","Payment for Order #" + price);
-
-            JSONObject customer = new JSONObject();
-            customer.put("name", name);
-            customer.put("contact", "+919876543210");
-            customer.put("email", email);
-            paymentLinkRequest.put("customer",customer);
-
-            JSONObject notify = new JSONObject();
-            notify.put("sms",true);
-            notify.put("email",true);
-            paymentLinkRequest.put("reminder_enable",true);
-
-            JSONObject notes = new JSONObject();
-            notes.put("policy_name","Order Payment");
-
-            paymentLinkRequest.put("notes",notes);
-            paymentLinkRequest.put("callback_url","https://scaler.com/");
-            paymentLinkRequest.put("callback_method","get");
-
-            PaymentLink payment = razorpayClient.paymentLink.create(paymentLinkRequest);
-
-            return payment.get("short_url");
-        } catch (RazorpayException e) {
-            if (simulationEnabled || (razorpayApiKey != null && razorpayApiKey.contains("dummy"))) {
-                System.out.println("Razorpay API call exception (simulation mode active): " + e.getMessage());
-                return "https://rzp.io/i/simulated_ord_" + price;
-            }
-            throw e;
+    public String createPaymentLink(String name, Long orderId, String email, Double amount) throws RazorpayException {
+        if (simulationEnabled) {
+            return "https://example.invalid/simulated/orders/" + orderId;
         }
+        JSONObject request = new JSONObject();
+        request.put("amount", java.math.BigDecimal.valueOf(amount).movePointRight(2).longValueExact());
+        request.put("currency", "INR");
+        request.put("accept_partial", false);
+        request.put("expire_by", (System.currentTimeMillis() / 1000) + 900);
+        request.put("reference_id", orderId.toString());
+        request.put("description", "Payment for Order #" + orderId);
+        request.put("customer", new JSONObject().put("name", name).put("email", email));
+        PaymentLink payment = razorpayClient.paymentLink.create(request);
+        return payment.get("short_url");
     }
 }

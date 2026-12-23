@@ -186,6 +186,21 @@ public class CartServiceRedisImplTest {
     }
 
     @Test
+    void failedOrderResponseRetainsCart() {
+        seedCartItem(1L, 100L, 2);
+        CreateOrderResponseDto order = new CreateOrderResponseDto();
+        order.setStatus("FAILED");
+        when(restTemplate.postForObject(eq("http://orderService/orders"), any(HttpEntity.class),
+                eq(CreateOrderResponseDto.class))).thenReturn(order);
+
+        CheckoutResponseDto result = cartService.checkout(1L, "user@example.com",
+                createCheckoutRequest(), "Bearer token");
+
+        assertFalse(result.getCartCleared());
+        assertEquals(2, cartService.getCart(1L).getItems().get(0).getQuantity());
+    }
+
+    @Test
     void failedCheckoutRetainsCart() {
         seedCartItem(1L, 100L, 2);
 

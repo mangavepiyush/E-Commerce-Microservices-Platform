@@ -25,10 +25,11 @@ class UserServiceApplicationTests {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "SEED_CLIENT_SECRET", matches = ".+")
     void storeARegisteredClientInDB(){
         RegisteredClient oidcClient = RegisteredClient.withId(UUID.randomUUID().toString())
                 .clientId("productService")
-                .clientSecret(new BCryptPasswordEncoder().encode("password"))
+                .clientSecret(new BCryptPasswordEncoder().encode(System.getenv("SEED_CLIENT_SECRET")))
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
                 .authorizationGrantType(AuthorizationGrantType.REFRESH_TOKEN)

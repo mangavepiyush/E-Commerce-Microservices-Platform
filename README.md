@@ -1,6 +1,6 @@
 # Spring Boot Distributed E-Commerce Microservices Platform
 
-A production-grade, event-driven e-commerce platform built with **Spring Boot**, **Spring Cloud**, **MySQL**, **Redis**, and **Apache Kafka**.
+An event-driven e-commerce platform built with **Spring Boot**, **Spring Cloud**, **MySQL**, **Redis**, and **Apache Kafka**.
 
 ---
 
@@ -38,94 +38,51 @@ The system consists of **10 specialized microservices** communicating via Eureka
 | `backendproject` | `8080` | `BACKENDPROJECT` | Product catalog management & Redis caching | MySQL (`productservice`), Redis |
 | `cartService` | `8081` | `CARTSERVICE` | Redis-backed shopping cart management & checkout orchestration | Redis |
 | `inventoryService` | `8082` | `INVENTORYSERVICE` | Stock allocation, reservation logging, and inventory finalization | MySQL (`inventoryservice`) |
-| `orderService` | `8083` | `ORDERSERVICE` | Order state machine lifecycle (`PENDING` $\rightarrow$ `CONFIRMED` / `FAILED`) | MySQL (`orderservice`), Kafka Producer |
-| `paymentService_backend` | `8084` | `PAYMENTSERVICE` | Payment link generation, Razorpay webhook signature validation, webhook idempotency | MySQL (`paymentservice`), Kafka Producer |
+| `orderService` | `8083` | `ORDERSERVICE` | Order state machine lifecycle (`PAYMENT_PENDING` to `CONFIRMED` / `FAILED`) | MySQL (`orderservice`), Kafka Producer |
+| `paymentService_backend` | `8084` | `PAYMENTSERVICE` | Payment link generation, Razorpay webhook signature validation, event ID tracking | MySQL (`paymentservice`), Kafka Producer |
 | `emailService` | `8085` | `EMAILSERVICE` | Async notification delivery for order status changes | Kafka Consumer |
-| `ApiGateway` | `8079` | `APIGATEWAY` | Centralized routing, CORS, JWT security filter, rate limiting | Eureka Client |
+| `ApiGateway` | `8079` | `APIGATEWAY` | Centralized routing, CORS, JWT security filter | Eureka Client |
 
 ---
 
-## Prerequisites
+## Build and focused tests
 
-- **Java**: JDK 21+ or JDK 26
-- **Build Tool**: Apache Maven 3.9+
-- **Databases**:
-  - MySQL 8.0+ running on port `3306` (`root` / `root2005`)
-  - Redis Server running on port `6379`
-- **Message Broker**: Apache Kafka running on port `9020` / `9021`
+Use JDK 26 and Maven 3.9.x from the repository root. The product service and [central configuration](configServer/config-repo) are included in this repository.
 
----
-
-## Configuration & Environment Setup
-
-All active microservices load external configurations from `configServer` (`http://localhost:8888`), which reads configuration properties from `configServer/config-repo/`.
-
-### Required Database Schemas
-Ensure MySQL databases exist or enable automatic database creation:
-- `userservice`
-- `productservice`
-- `inventoryservice`
-- `orderservice`
-- `paymentservice`
-
-Flyway database migrations run automatically on startup for schema versioning (`inventoryService`, `paymentService_backend`).
-
----
-
-## Building and Running
-
-### 1. Build All Services
-```bash
-# Build root parent / modules
-mvn clean install -DskipTests
+```sh
+mvn -DskipTests test-compile
+mvn "-Dtest=*Test" "-Dsurefire.failIfNoSpecifiedTests=false" "-Dspring.config.name=isolated-mvc" "-Dspring.cloud.config.enabled=false" test
 ```
 
-### 2. Startup Order
-To ensure proper service registration and config loading, start services in the following order:
+The second command runs unit and MVC tests without external configuration. Application context suites ending in `Tests` require isolated infrastructure. Database test profiles use TEST_DB_USERNAME and TEST_DB_PASSWORD. User service client registration is opt-in via SEED_CLIENT_SECRET.
 
-1. **Service Discovery**: `mvn spring-boot:run -f serviceDiscovery/pom.xml` (Port 8761)
-2. **Config Server**: `mvn spring-boot:run -f configServer/pom.xml` (Port 8888)
-3. **Core Services**:
-   - `userService` (Port 9090)
-   - `backendproject` (Port 8080)
-   - `cartService` (Port 8081)
-   - `inventoryService` (Port 8082)
-   - `orderService` (Port 8083)
-   - `paymentService_backend` (Port 8084)
-   - `emailService` (Port 8085)
-4. **API Gateway**: `mvn spring-boot:run -f ApiGateway/pom.xml` (Port 8079)
+## Local setup
 
----
+1. Start MySQL on 3306 and Redis on 6379. Create empty databases named `userservice`, `productservice`, `inventoryservice`, `orderservice` and `paymentservice`. Use disposable databases because services run migrations and schema updates.
+2. Start Kafka with `docker compose -f Kafka/docker-compose.yml up -d`. Clients connect on port 9020.
+3. Supply environment variables in the service processes or IDE run configurations. Keep local values out of Git.
+4. Start Eureka with `mvn -f serviceDiscovery/pom.xml spring-boot:run`. In a second terminal run `mvn -f configServer/pom.xml spring-boot:run`. Start the business services and then the gateway using the same command with each service directory from the table.
+5. Check [Eureka](http://localhost:8761) for registrations. Sign in and create a product and matching inventory with an administrator account before checkout.
 
-## Security Architecture
+| Variables | Purpose |
+|---|---|
+| DB_USERNAME, DB_PASSWORD | MySQL access for database-backed services |
+| JWT_SECRET | Same randomly generated 32-byte UTF-8 secret across user, gateway, catalog, cart, inventory, order and payment processes |
+| SECURITY_USER_PASSWORD, OIDC_CLIENT_SECRET | User service credentials. Include the Spring Security encoder prefix in the encoded OIDC secret |
+| FROM_EMAIL_ID, FROM_EMAIL_PASSWORD | Sender for user and email services, app password for mail delivery |
+| RAZORPAY_API_KEY, RAZORPAY_API_SECRET, RAZORPAY_WEBHOOK_SECRET | Payment test credentials. Use nonempty local placeholders for simulation |
+| PAYMENT_SIMULATION_ENABLED | Defaults to false. Set to true only for isolated local demos |
 
-1. **Dual JWT Authentication**:
-   - Custom Auth (`/auth/**`): HS256 JWT tokens with user claims (`user_id`, `email`, `roles`).
-   - OAuth2 Server (`/oauth2/**`): RS256 OAuth2 Tokens via Spring Authorization Server.
-2. **Internal Service Security**:
-   - Injected internal `ROLE_ADMIN` HS256 tokens for REST communications between `paymentService_backend` and `orderService`.
-3. **Razorpay Webhook Protection**:
-   - Public webhook endpoint `/razorpay/webhook` exposed on API Gateway (`8079`).
-   - HMAC-SHA256 signature verification via `X-Razorpay-Signature`.
-   - Simulation endpoints (`/razorpay/simulate/**`) strictly blocked at API Gateway and conditional on property `payment.gateway.simulation-enabled=true`.
+Payment loads `paymentservice.properties`. The directory-name variant is retained for compatibility. Email reads its packaged configuration directly.
 
----
+## Checkout walkthrough
 
-## Repository Structure
+1. Cart sends items to Orders. Orders retrieves current prices from the catalog and reserves stock under database row locks.
+2. Orders requests a payment link. On failure it attempts to release stock and the cart keeps its items. A valid link and PAYMENT_PENDING response allow the cart to clear.
+3. Payments reports the result to Orders. Orders confirms or releases stock and publishes status changes to Kafka for email delivery.
 
-```
-Scaler/
-├── ApiGateway/                # Spring Cloud Gateway Service
-├── backendproject/            # Product Service
-├── cartService/               # Cart Service
-├── configServer/              # Centralized Configuration Server
-│   └── config-repo/           # External service configuration properties
-├── emailService/              # Notification Service
-├── inventoryService/          # Stock Management Service
-├── orderService/              # Order Processing Service
-├── paymentService_backend/    # Payment Gateway Service
-├── serviceDiscovery/          # Eureka Server
-├── userService/               # Identity & Auth Service
-├── .gitignore                 # Root Git Ignore rules
-└── README.md                  # Project Documentation
-```
+Simulation returns a placeholder link without contacting Razorpay. Send a local POST to `http://localhost:8084/razorpay/simulate/success/{orderId}` or the corresponding `failure` path for a test order. Keep these endpoints private and use test mailboxes.
+
+## Limitations
+
+This is a development project. Catalog search and some write operations are incomplete. Stock release retries, concurrent cart edits, webhook reconciliation and event delivery across database commits need further work. The focused tests do not verify a live checkout.

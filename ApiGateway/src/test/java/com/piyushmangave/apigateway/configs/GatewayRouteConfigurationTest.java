@@ -35,7 +35,8 @@ public class GatewayRouteConfigurationTest {
         List<Route> routes = routeLocator.getRoutes().collectList().block();
 
         assertNotNull(routes);
-        assertEquals(9, routes.size());
+        assertEquals(10, routes.size());
+        assertEquals("lb://paymentservice", getRouteUri(routes, "razorpay-webhook-route"));
         assertEquals("lb://userService", getRouteUri(routes, "user-service-auth-route"));
         assertEquals("lb://userService", getRouteUri(routes, "user-service-oauth-route"));
         assertEquals("lb://userService", getRouteUri(routes, "user-service-jwks-route"));

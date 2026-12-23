@@ -156,6 +156,12 @@ public class CartServiceRedisImpl implements CartService {
 
         CheckoutResponseDto checkoutResponseDto = new CheckoutResponseDto();
         checkoutResponseDto.setOrder(orderResponseDto);
+        if (!"PAYMENT_PENDING".equals(orderResponseDto.getStatus())
+                || orderResponseDto.getPaymentLink() == null || orderResponseDto.getPaymentLink().isBlank()) {
+            checkoutResponseDto.setCartCleared(false);
+            checkoutResponseDto.setMessage("Payment link unavailable. Your cart has been retained.");
+            return checkoutResponseDto;
+        }
 
         try {
             Boolean deleted = redisTemplate.delete(getCartKey(userId));
