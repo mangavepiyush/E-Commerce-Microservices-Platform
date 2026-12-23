@@ -18,25 +18,16 @@ public class RazorpaySimulationController {
 
     @PostMapping("/success/{orderId}")
     public ResponseEntity<String> simulateSuccess(@PathVariable("orderId") Long orderId) {
-        String eventId = "sim_evt_success_" + orderId + "_" + System.currentTimeMillis();
-        String payload = String.format(
-                "{\"event\":\"payment_link.paid\",\"id\":\"%s\",\"orderId\":%d,\"payload\":{\"payment_link\":{\"entity\":{\"id\":\"sim_plink_%d\",\"reference_id\":\"%d\",\"amount\":30000000}}}}",
-                eventId, orderId, orderId, orderId
-        );
-
-        String result = paymentWebhookService.processWebhook(payload, "simulated_signature");
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(paymentWebhookService.simulate(orderId, true));
     }
 
     @PostMapping("/failure/{orderId}")
     public ResponseEntity<String> simulateFailure(@PathVariable("orderId") Long orderId) {
-        String eventId = "sim_evt_failed_" + orderId + "_" + System.currentTimeMillis();
-        String payload = String.format(
-                "{\"event\":\"payment_link.cancelled\",\"id\":\"%s\",\"orderId\":%d,\"payload\":{\"payment_link\":{\"entity\":{\"id\":\"sim_plink_%d\",\"reference_id\":\"%d\",\"amount\":30000000}}}}",
-                eventId, orderId, orderId, orderId
-        );
+        return ResponseEntity.ok(paymentWebhookService.simulate(orderId, false));
+    }
 
-        String result = paymentWebhookService.processWebhook(payload, "simulated_signature");
-        return ResponseEntity.ok(result);
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<String> invalidPayment(IllegalArgumentException e) {
+        return ResponseEntity.status(409).body(e.getMessage());
     }
 }

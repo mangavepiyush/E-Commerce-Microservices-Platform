@@ -1,5 +1,7 @@
 package com.piyushmangave.orderservice.dtos.orders;
 
+import java.math.BigDecimal;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.piyushmangave.orderservice.models.Order;
 import lombok.Getter;
@@ -23,7 +25,7 @@ public class GetOrderResponseDto {
         private Long userId;
         private String userEmail;
         private String status;
-        private Double totalAmount;
+        private BigDecimal totalAmount;
         private String paymentLink;
         private ShippingAddressDto shippingAddress;
         private Date createdAt;

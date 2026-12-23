@@ -83,6 +83,20 @@ Payment loads `paymentservice.properties`. The directory-name variant is retaine
 
 Simulation returns a placeholder link without contacting Razorpay. Send a local POST to `http://localhost:8084/razorpay/simulate/success/{orderId}` or the corresponding `failure` path for a test order. Keep these endpoints private and use test mailboxes.
 
+### Checkout guarantees and upgrade notes
+
+- A stock conflict returns HTTP 409 through the gateway. Checkout retains the cart, attempts to release earlier reservations and creates no pending order or payment link.
+- Prices and totals use decimal rupees. The provider boundary uses integer paise. For example, 100 units at ₹19.99 total ₹1,999.00 or 199900 paise.
+- A payment link creates one pending payment with its expected amount. Subscribe to signed `payment_link.paid`, `payment_link.cancelled` and `payment_link.expired` events. For a paid link both the link amount and amount paid must match. Other event types, including raw capture events, are ignored. Simulation uses the stored amount and cannot be triggered with a placeholder webhook signature.
+- Deploy the services together. Payment callbacks to Orders require the `X-Payment-Amount-INR` header. Complete or reconcile outstanding links created by the old version before switching because they lack pending payment records.
+- Back up existing databases before upgrading. Flyway changes product prices, order totals, item prices and payment amounts to DECIMAL(19,2). Review old records for rounding and incorrect simulated amounts. Resolve duplicate payment rows before the unique order constraint is applied. The migrations do not infer or correct historical payments.
+
+Check for duplicate rows in the payment database before upgrading.
+
+```sql
+SELECT order_id, COUNT(*) FROM payments GROUP BY order_id HAVING COUNT(*) > 1;
+```
+
 ## Limitations
 
 This is a development project. Catalog search and some write operations are incomplete. Stock release retries, concurrent cart edits, webhook reconciliation and event delivery across database commits need further work. The focused tests do not verify a live checkout.

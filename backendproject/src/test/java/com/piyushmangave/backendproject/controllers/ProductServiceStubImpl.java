@@ -1,5 +1,7 @@
 package com.piyushmangave.backendproject.controllers;
 
+import java.math.BigDecimal;
+
 import com.piyushmangave.backendproject.dtos.products.GetProductDto;
 import com.piyushmangave.backendproject.dtos.products.GetProductResponseDto;
 import com.piyushmangave.backendproject.exceptions.ProductNotFoundException;
@@ -28,7 +30,7 @@ public class ProductServiceStubImpl implements ProductService {
         product.setId(1L);
         product.setTitle("iPhone 16");
         product.setDescription("Apple Phone");
-        product.setPrice(100000.0);
+        product.setPrice(BigDecimal.valueOf(100000));
         product.setCategory(category);
 
         productMap.put(product.getId(), product);

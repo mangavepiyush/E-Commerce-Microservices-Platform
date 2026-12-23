@@ -1,5 +1,7 @@
 package com.piyushmangave.backendproject.dtos.fakestore;
 
+import java.math.BigDecimal;
+
 import com.piyushmangave.backendproject.models.Category;
 import com.piyushmangave.backendproject.models.Product;
 import lombok.Getter;
@@ -11,7 +13,7 @@ public class FakeStoreGetProductResponseDto
 {
     private Long id;
     private String title;
-    private double price;
+    private BigDecimal price;
     private String image;
     private String description;
     private String category;

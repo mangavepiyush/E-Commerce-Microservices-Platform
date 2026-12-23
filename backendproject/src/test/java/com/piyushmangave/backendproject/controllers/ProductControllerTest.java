@@ -1,5 +1,7 @@
 package com.piyushmangave.backendproject.controllers;
 
+import java.math.BigDecimal;
+
 import com.piyushmangave.backendproject.dtos.products.*;
 import com.piyushmangave.backendproject.exceptions.ProductNotFoundException;
 import com.piyushmangave.backendproject.models.Product;
@@ -44,13 +46,13 @@ public class ProductControllerTest {
     public void setUp() {
         testProduct = new Product();
         testProduct.setId(1L);
-        testProduct.setPrice(1000D);
+        testProduct.setPrice(BigDecimal.valueOf(1000));
         testProduct.setTitle("Iphone 16");
         testProduct.setDescription("Fastest Iphone");
 
         createProductRequestDto = new CreateProductRequestDto();
         createProductRequestDto.setTitle("Iphone 16");
-        createProductRequestDto.setPrice(1000D);
+        createProductRequestDto.setPrice(BigDecimal.valueOf(1000));
         createProductRequestDto.setDescription("Fastest Iphone");
     }
 
@@ -66,7 +68,7 @@ public class ProductControllerTest {
         //Assert
         assertNotNull(responseEntity);
         assertNotNull(responseEntity.getProduct());
-        assertEquals(1000D, responseEntity.getProduct().getPrice());
+        assertEquals(BigDecimal.valueOf(1000), responseEntity.getProduct().getPrice());
         assertEquals("Iphone 16", responseEntity.getProduct().getTitle());
 
         verify(productService).getSingleProduct(idCaptor.capture());
@@ -92,12 +94,12 @@ public class ProductControllerTest {
         Product product1 = new Product();
         product1.setId(1L);
         product1.setTitle("Product 1");
-        product1.setPrice(100D);
+        product1.setPrice(BigDecimal.valueOf(100));
 
         Product product2 = new Product();
         product2.setId(2L);
         product2.setTitle("Product 2");
-        product2.setPrice(200D);
+        product2.setPrice(BigDecimal.valueOf(200));
 
         List<Product> products = new ArrayList<>();
         products.add(product1);
@@ -147,7 +149,7 @@ public class ProductControllerTest {
 
         //Assert
         assertNotNull(response);
-        assertEquals(1000D, response.getPrice());
+        assertEquals(BigDecimal.valueOf(1000), response.getPrice());
         assertEquals("Iphone 16", response.getTitle());
         assertEquals(1L, response.getId());
 
@@ -162,12 +164,12 @@ public class ProductControllerTest {
         Product updatedProduct = new Product();
         updatedProduct.setId(1L);
         updatedProduct.setTitle("Iphone 17");
-        updatedProduct.setPrice(1200D);
+        updatedProduct.setPrice(BigDecimal.valueOf(1200));
         updatedProduct.setDescription("Newer Iphone");
 
         CreateProductDto updateDto = new CreateProductDto();
         updateDto.setTitle("Iphone 17");
-        updateDto.setPrice(1200D);
+        updateDto.setPrice(BigDecimal.valueOf(1200));
 
         when(productService.partialUpdateProduct(eq(1L), any(Product.class)))
                 .thenReturn(updatedProduct);
@@ -179,7 +181,7 @@ public class ProductControllerTest {
         assertNotNull(response);
         assertNotNull(response.getProduct());
         assertEquals("Iphone 17", response.getProduct().getTitle());
-        assertEquals(1200D, response.getProduct().getPrice());
+        assertEquals(BigDecimal.valueOf(1200), response.getProduct().getPrice());
 
         verify(productService).partialUpdateProduct(eq(1L), any(Product.class));
     }
@@ -206,7 +208,7 @@ public class ProductControllerTest {
         Product updatedProduct = new Product();
         updatedProduct.setId(1L);
         updatedProduct.setTitle("Updated Title");
-        updatedProduct.setPrice(1000D);
+        updatedProduct.setPrice(BigDecimal.valueOf(1000));
 
         CreateProductDto partialUpdateDto = new CreateProductDto();
         partialUpdateDto.setTitle("Updated Title");

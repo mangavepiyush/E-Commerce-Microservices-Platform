@@ -1,5 +1,12 @@
 package com.piyushmangave.paymentservice_backend;
 
+import java.math.BigDecimal;
+import java.util.HexFormat;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import org.springframework.http.HttpEntity;
+
 import com.piyushmangave.paymentservice_backend.models.Payment;
 import com.piyushmangave.paymentservice_backend.models.PaymentStatus;
 import com.piyushmangave.paymentservice_backend.models.ProcessedWebhookEvent;
@@ -50,55 +57,85 @@ class PaymentWebhookServiceTest {
         when(internalTokenService.generateInternalAdminToken()).thenReturn("Bearer dummy_token");
     }
 
-    @Test
-    void testVerifySignature_ValidSimulatedSignature() {
-        assertTrue(paymentWebhookService.verifySignature("{}", "simulated_signature"));
+    private Payment pending() {
+        Payment payment = new Payment();
+        payment.setOrderId(99L);
+        payment.setPaymentLinkId("sim_plink_99");
+        payment.setAmount(new BigDecimal("39.98"));
+        payment.setStatus(PaymentStatus.PENDING);
+        when(paymentRepository.findByPaymentLinkId("sim_plink_99")).thenReturn(Optional.of(payment));
+        return payment;
+    }
+
+    private String event(String currency, int amount, int paid) {
+        return """
+                {"event":"payment_link.paid","payload":{"payment_link":{"entity":{
+                  "id":"sim_plink_99","reference_id":"99","currency":"%s","amount":%d,"amount_paid":%d
+                }}}}
+                """.formatted(currency, amount, paid);
+    }
+
+    private String deliver(String payload) throws Exception {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec("dummy_webhook_secret".getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        String signature = HexFormat.of().formatHex(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
+        return paymentWebhookService.processWebhook(payload, signature);
     }
 
     @Test
-    void testVerifySignature_MissingSignature_ReturnsFalse() {
+    void simulationIsSeparateFromThePublicWebhook() {
+        assertFalse(paymentWebhookService.verifySignature("{}", "simulated_signature"));
+    }
+
+    @Test
+    void missingSignatureIsRejected() {
         assertFalse(paymentWebhookService.verifySignature("{}", null));
         assertFalse(paymentWebhookService.verifySignature("{}", ""));
     }
 
     @Test
-    void testProcessWebhook_SuccessPayment_FirstTime() {
-        String payload = "{\"event\":\"payment_link.paid\",\"id\":\"evt_123\",\"orderId\":99,\"payload\":{\"payment_link\":{\"entity\":{\"id\":\"plink_123\",\"reference_id\":\"99\",\"amount\":15000000}}}}";
-
-        when(processedWebhookEventRepository.findByProviderEventId("evt_123")).thenReturn(Optional.empty());
-        when(paymentRepository.findByOrderId(99L)).thenReturn(Optional.empty());
-
-        String result = paymentWebhookService.processWebhook(payload, "simulated_signature");
-
-        assertEquals("Webhook processed successfully", result);
-
-        ArgumentCaptor<ProcessedWebhookEvent> eventCaptor = ArgumentCaptor.forClass(ProcessedWebhookEvent.class);
-        verify(processedWebhookEventRepository).save(eventCaptor.capture());
-        assertEquals("evt_123", eventCaptor.getValue().getProviderEventId());
-        assertEquals("SUCCESS", eventCaptor.getValue().getStatus());
-
-        ArgumentCaptor<Payment> paymentCaptor = ArgumentCaptor.forClass(Payment.class);
-        verify(paymentRepository).save(paymentCaptor.capture());
-        assertEquals(99L, paymentCaptor.getValue().getOrderId());
-        assertEquals(PaymentStatus.SUCCESS, paymentCaptor.getValue().getStatus());
-
-        verify(restTemplate).postForObject(eq("http://orderservice/orders/99/payment-success"), any(), eq(String.class));
-        verify(kafkaTemplate).send(eq("payment_success"), anyString());
+    void signedPaymentUsesExpectedAmountAndStableEventId() throws Exception {
+        Payment payment = pending();
+        assertEquals("Webhook processed successfully", deliver(event("INR", 3998, 3998)));
+        assertEquals(PaymentStatus.SUCCESS, payment.getStatus());
+        ArgumentCaptor<ProcessedWebhookEvent> record = ArgumentCaptor.forClass(ProcessedWebhookEvent.class);
+        verify(processedWebhookEventRepository).save(record.capture());
+        assertEquals("payment_link.paid_sim_plink_99", record.getValue().getProviderEventId());
+        verify(restTemplate).postForObject(eq("http://orderservice/orders/99/payment-success"),
+                argThat(o -> o instanceof HttpEntity<?> e && "39.98".equals(e.getHeaders().getFirst("X-Payment-Amount-INR"))),
+                eq(String.class));
+        assertEquals("Event already processed", deliver(event("INR", 3998, 3998)));
+        verify(kafkaTemplate, times(1)).send(eq("payment_success"), anyString());
     }
 
     @Test
-    void testProcessWebhook_DuplicateEvent_ReturnsAlreadyProcessedIdempotently() {
-        String payload = "{\"event\":\"payment_link.paid\",\"id\":\"evt_duplicate\",\"orderId\":99}";
-        ProcessedWebhookEvent existing = new ProcessedWebhookEvent();
-        existing.setProviderEventId("evt_duplicate");
+    void rejectWrongCurrencyAmountReferenceAndPartialPayment() {
+        Payment payment = pending();
+        assertThrows(IllegalArgumentException.class, () -> deliver(event("USD", 3998, 3998)));
+        assertThrows(IllegalArgumentException.class, () -> deliver(event("INR", 30000000, 30000000)));
+        assertThrows(IllegalArgumentException.class, () -> deliver(event("INR", 3998, 3997)));
+        assertThrows(IllegalArgumentException.class, () -> deliver(event("INR", 3998, 3998)
+                .replace("\"99\"", "\"98\"")));
+        assertEquals(PaymentStatus.PENDING, payment.getStatus());
+        verifyNoInteractions(restTemplate, kafkaTemplate, processedWebhookEventRepository);
+    }
 
-        when(processedWebhookEventRepository.findByProviderEventId("evt_duplicate")).thenReturn(Optional.of(existing));
+    @Test
+    void simulationPreservesOrderAmountAndCannotReverseFailure() {
+        Payment payment = pending();
+        assertEquals("Webhook processed successfully", paymentWebhookService.simulate(99L, false));
+        assertEquals(PaymentStatus.FAILURE, payment.getStatus());
+        assertEquals(new BigDecimal("39.98"), payment.getAmount());
+        assertEquals("Event already processed", paymentWebhookService.simulate(99L, false));
+        assertThrows(IllegalArgumentException.class, () -> paymentWebhookService.simulate(99L, true));
+        verify(paymentRepository, times(1)).save(payment);
+    }
 
-        String result = paymentWebhookService.processWebhook(payload, "simulated_signature");
-
-        assertEquals("Event already processed", result);
-        verify(paymentRepository, never()).save(any());
-        verify(restTemplate, never()).postForObject(anyString(), any(), any());
+    @Test
+    void unrecognizedEventsDoNotFailOrders() throws Exception {
+        assertEquals("Event ignored", deliver("{\"event\":\"payment_link.partially_paid\"}"));
+        assertThrows(IllegalArgumentException.class, () -> deliver("{}"));
+        verifyNoInteractions(paymentRepository, restTemplate, kafkaTemplate);
     }
 
     @Test

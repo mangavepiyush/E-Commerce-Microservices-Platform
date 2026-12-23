@@ -1,5 +1,7 @@
 package com.piyushmangave.backendproject.services;
 
+import java.math.BigDecimal;
+
 import com.piyushmangave.backendproject.exceptions.ProductNotFoundException;
 import com.piyushmangave.backendproject.models.Category;
 import com.piyushmangave.backendproject.models.Product;
@@ -32,6 +34,7 @@ public class ProductServiceDBImpl implements ProductService
     @Override
     public Product createProduct(Product product)
     {
+        product.setPrice(validPrice(product.getPrice()));
         String categoryName = product.getCategory().getName();
         Optional<Category> category = categoryRepository.findByName(categoryName);
         Category toBePutInProduct = null;
@@ -60,7 +63,7 @@ public class ProductServiceDBImpl implements ProductService
     @Override
     public Product getSingleProduct(Long productId) throws ProductNotFoundException
     {
-        Product product = (Product) redisTemplate.opsForHash().get("PRODUCTS", "PRODUCT_" + productId);
+        Product product = (Product) redisTemplate.opsForHash().get("PRODUCTS:v2", "PRODUCT_" + productId);
 
         if (product != null) {
             System.out.println(product.getTitle() + " is fetched from Redis cache");
@@ -73,7 +76,7 @@ public class ProductServiceDBImpl implements ProductService
             throw new ProductNotFoundException();
         }
 
-        redisTemplate.opsForHash().put("PRODUCTS","PRODUCT_"+productId,productOptional.get());
+        redisTemplate.opsForHash().put("PRODUCTS:v2","PRODUCT_"+productId,productOptional.get());
 
         return productOptional.get();
     }
@@ -96,7 +99,7 @@ public class ProductServiceDBImpl implements ProductService
 
         if(product.getPrice() != null)
         {
-            productToUpdate.setPrice(product.getPrice());
+            productToUpdate.setPrice(validPrice(product.getPrice()));
         }
 
         if(product.getTitle() != null)
@@ -123,6 +126,16 @@ public class ProductServiceDBImpl implements ProductService
             productToUpdate.setCategory(toBePutInProduct);
         }
 
-        return productRepository.save(productToUpdate);
+        Product updated = productRepository.save(productToUpdate);
+        redisTemplate.opsForHash().delete("PRODUCTS:v2", "PRODUCT_" + productId);
+        return updated;
+    }
+
+    private BigDecimal validPrice(BigDecimal value) {
+        if (value == null || value.signum() <= 0 || value.stripTrailingZeros().scale() > 2
+                || value.precision() - value.scale() > 17) {
+            throw new IllegalArgumentException("Price must be positive with at most two decimal places");
+        }
+        return value.setScale(2);
     }
 }

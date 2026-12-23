@@ -1,6 +1,10 @@
 package com.piyushmangave.paymentservice_backend.adapters.paymentgatewaysadapters;
 
+import java.math.BigDecimal;
+
 public interface PaymentGatewayAdapter {
 
-    String createPaymentLink(String name, Long price, String email, Double amount) throws Exception;
+    record Link(String id, String url) {}
+
+    Link createPaymentLink(String name, Long orderId, String email, BigDecimal amount) throws Exception;
 }

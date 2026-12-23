@@ -1,5 +1,7 @@
 package com.piyushmangave.backendproject.models;
 
+import java.math.BigDecimal;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
@@ -16,7 +18,8 @@ import java.io.Serializable;
 public class Product extends BaseModel implements Serializable {
     private String title;
     private String description;
-    private Double price;
+    @jakarta.persistence.Column(precision = 19, scale = 2)
+    private BigDecimal price;
     private String imageUrl;
     @ManyToOne
     private Category category;

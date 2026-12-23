@@ -1,5 +1,7 @@
 package com.piyushmangave.orderservice.controllers;
 
+import java.math.BigDecimal;
+
 import com.piyushmangave.orderservice.dtos.orders.CancelOrderResponseDto;
 import com.piyushmangave.orderservice.dtos.orders.CreateOrderRequestDto;
 import com.piyushmangave.orderservice.dtos.orders.CreateOrderResponseDto;
@@ -96,8 +98,9 @@ public class OrderController {
     public CreateOrderResponseDto paymentSuccess(
             @PathVariable("id") Long id,
             @RequestHeader("Authorization") String authorizationHeader,
+            @RequestHeader("X-Payment-Amount-INR") BigDecimal amount,
             Authentication authentication) throws OrderNotFoundException {
-        validateAccess(authentication, null);
+        validatePayment(authentication, id, amount);
         Order updatedOrder = orderService.processPaymentSuccess(id, authorizationHeader);
         return CreateOrderResponseDto.fromOrder(updatedOrder);
     }
@@ -106,10 +109,22 @@ public class OrderController {
     public CreateOrderResponseDto paymentFailed(
             @PathVariable("id") Long id,
             @RequestHeader("Authorization") String authorizationHeader,
+            @RequestHeader("X-Payment-Amount-INR") BigDecimal amount,
             Authentication authentication) throws OrderNotFoundException {
-        validateAccess(authentication, null);
+        validatePayment(authentication, id, amount);
         Order updatedOrder = orderService.processPaymentFailure(id, authorizationHeader);
         return CreateOrderResponseDto.fromOrder(updatedOrder);
+    }
+
+    private void validatePayment(Authentication authentication, Long id, BigDecimal amount)
+            throws OrderNotFoundException {
+        if (authentication == null || authentication.getAuthorities().stream()
+                .noneMatch(authority -> authority.getAuthority().equals("ROLE_ADMIN"))) {
+            throw new IllegalArgumentException("Payment callback requires service authorization");
+        }
+        if (orderService.getOrderById(id).getTotalAmount().compareTo(amount) != 0) {
+            throw new IllegalArgumentException("Payment amount does not match order total");
+        }
     }
 
     private void validateAccess(Authentication authentication, Long userId) {

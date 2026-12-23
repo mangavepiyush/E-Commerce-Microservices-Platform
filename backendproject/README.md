@@ -24,4 +24,4 @@ Run `mvn spring-boot:run` from this folder after configuring the dependencies. F
 mvn "-Dspring.config.name=isolated-mvc" "-Dspring.cloud.config.enabled=false" "-Dtest=ProductControllerMvcTest" test
 ```
 
-The MVC tests use mocked dependencies. They do not exercise real authentication, MySQL, Redis or checkout. Search filters, sorting, replacement and deletion are unfinished. Product updates currently do not invalidate the Redis entry.
+The MVC tests use mocked dependencies. They do not exercise real authentication, MySQL, Redis or checkout. Search filters, sorting, replacement and deletion are unfinished. Product prices must be positive with at most two decimal places. Partial updates invalidate the product's entry in the versioned Redis cache.

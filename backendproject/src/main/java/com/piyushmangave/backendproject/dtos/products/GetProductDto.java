@@ -1,5 +1,7 @@
 package com.piyushmangave.backendproject.dtos.products;
 
+import java.math.BigDecimal;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.piyushmangave.backendproject.models.Product;
 import lombok.Getter;
@@ -13,7 +15,7 @@ public class GetProductDto
     private Long id;
     private String title;
     private String description;
-    private Double price;
+    private BigDecimal price;
     private String imageUrl;
 
     public static GetProductDto from(Product product)

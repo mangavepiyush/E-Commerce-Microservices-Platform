@@ -1,5 +1,7 @@
 package com.piyushmangave.cartservice.dtos.products;
 
+import java.math.BigDecimal;
+
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Getter;
 import lombok.Setter;
@@ -11,6 +13,6 @@ public class GetProductDto {
     private Long id;
     private String title;
     private String description;
-    private Double price;
+    private BigDecimal price;
     private String imageUrl;
 }

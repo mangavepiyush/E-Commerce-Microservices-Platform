@@ -1,5 +1,7 @@
 package com.piyushmangave.paymentservice_backend.adapters.paymentgatewaysadapters.razorpay;
 
+import java.math.BigDecimal;
+
 import com.piyushmangave.paymentservice_backend.adapters.paymentgatewaysadapters.PaymentGatewayAdapter;
 import com.razorpay.PaymentLink;
 import com.razorpay.RazorpayClient;
@@ -20,12 +22,12 @@ public class RazorpayPaymentGatewayAdapter implements PaymentGatewayAdapter {
         this.razorpayClient = razorpayClient;
     }
     @Override
-    public String createPaymentLink(String name, Long orderId, String email, Double amount) throws RazorpayException {
+    public Link createPaymentLink(String name, Long orderId, String email, BigDecimal amount) throws RazorpayException {
         if (simulationEnabled) {
-            return "https://example.invalid/simulated/orders/" + orderId;
+            return new Link("sim_plink_" + orderId, "https://example.invalid/simulated/orders/" + orderId);
         }
         JSONObject request = new JSONObject();
-        request.put("amount", java.math.BigDecimal.valueOf(amount).movePointRight(2).longValueExact());
+        request.put("amount", amount.movePointRight(2).longValueExact());
         request.put("currency", "INR");
         request.put("accept_partial", false);
         request.put("expire_by", (System.currentTimeMillis() / 1000) + 900);
@@ -33,6 +35,6 @@ public class RazorpayPaymentGatewayAdapter implements PaymentGatewayAdapter {
         request.put("description", "Payment for Order #" + orderId);
         request.put("customer", new JSONObject().put("name", name).put("email", email));
         PaymentLink payment = razorpayClient.paymentLink.create(request);
-        return payment.get("short_url");
+        return new Link(payment.get("id"), payment.get("short_url"));
     }
 }

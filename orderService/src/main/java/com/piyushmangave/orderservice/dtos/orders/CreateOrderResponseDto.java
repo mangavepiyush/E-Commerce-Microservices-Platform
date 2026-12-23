@@ -1,5 +1,7 @@
 package com.piyushmangave.orderservice.dtos.orders;
 
+import java.math.BigDecimal;
+
 import com.piyushmangave.orderservice.models.Order;
 import lombok.Getter;
 import lombok.Setter;
@@ -9,7 +11,7 @@ import lombok.Setter;
 public class CreateOrderResponseDto {
     private Long id;
     private String status;
-    private Double totalAmount;
+    private BigDecimal totalAmount;
     private String paymentLink;
 
     public static CreateOrderResponseDto fromOrder(Order order) {

@@ -1,5 +1,7 @@
 package com.piyushmangave.orderservice.models;
 
+import java.math.BigDecimal;
+
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -19,7 +21,8 @@ public class Order extends BaseModel implements Serializable {
     @Enumerated(EnumType.STRING)
     private OrderStatus orderStatus;
 
-    private Double totalAmount;
+    @jakarta.persistence.Column(precision = 19, scale = 2)
+    private BigDecimal totalAmount;
     private String paymentLink;
 
     private String shippingFullName;
