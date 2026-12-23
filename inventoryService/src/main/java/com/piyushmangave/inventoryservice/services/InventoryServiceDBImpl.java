@@ -1,5 +1,7 @@
 package com.piyushmangave.inventoryservice.services;
 
+import com.piyushmangave.inventoryservice.exceptions.InsufficientStockException;
+
 import com.piyushmangave.inventoryservice.dtos.inventory.CreateInventoryRequestDto;
 import com.piyushmangave.inventoryservice.dtos.inventory.UpdateInventoryRequestDto;
 import com.piyushmangave.inventoryservice.exceptions.InventoryNotFoundException;
@@ -91,7 +93,7 @@ public class InventoryServiceDBImpl implements InventoryService {
         Inventory inventory = getInventoryForUpdate(productId);
 
         if (inventory.getAvailableQuantity() < quantity) {
-            throw new RuntimeException("Insufficient inventory for product id: " + productId);
+            throw new InsufficientStockException(productId);
         }
 
         inventory.setAvailableQuantity(inventory.getAvailableQuantity() - quantity);

@@ -1,5 +1,7 @@
 package com.piyushmangave.paymentservice_backend.models;
 
+import java.math.BigDecimal;
+
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -24,7 +26,8 @@ public class Payment {
     @Column(name = "payment_id")
     private String paymentId;
 
-    private Double amount;
+    @jakarta.persistence.Column(precision = 19, scale = 2)
+    private BigDecimal amount;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

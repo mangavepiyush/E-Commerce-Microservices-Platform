@@ -1,5 +1,7 @@
 package com.piyushmangave.orderservice.dtos.orders;
 
+import java.math.BigDecimal;
+
 import com.piyushmangave.orderservice.models.OrderItem;
 import lombok.Getter;
 import lombok.Setter;
@@ -10,7 +12,7 @@ public class GetOrderItemDto {
     private Long id;
     private Long productId;
     private String productName;
-    private Double priceAtPurchase;
+    private BigDecimal priceAtPurchase;
     private Integer quantity;
 
     public static GetOrderItemDto fromOrderItem(OrderItem orderItem) {

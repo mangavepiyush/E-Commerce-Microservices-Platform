@@ -1,5 +1,7 @@
 package com.piyushmangave.cartservice.dtos.orders;
 
+import java.math.BigDecimal;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -8,6 +10,6 @@ import lombok.Setter;
 public class CreateOrderResponseDto {
     private Long id;
     private String status;
-    private Double totalAmount;
+    private BigDecimal totalAmount;
     private String paymentLink;
 }

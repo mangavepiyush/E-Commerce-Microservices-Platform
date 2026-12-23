@@ -1,5 +1,7 @@
 package com.piyushmangave.backendproject.dtos.products;
 
+import java.math.BigDecimal;
+
 import com.piyushmangave.backendproject.models.Product;
 import lombok.Getter;
 import lombok.Setter;
@@ -11,7 +13,7 @@ public class CreateProductResponseDto
     private Long id;
     private String title;
     private String description;
-    private double price;
+    private BigDecimal price;
     private String imageUrl;
 
     public static CreateProductResponseDto fromProduct(Product product)

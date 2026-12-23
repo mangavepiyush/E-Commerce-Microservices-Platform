@@ -1,5 +1,7 @@
 package com.piyushmangave.paymentservice_backend.services;
 
+import java.math.BigDecimal;
+
 import com.piyushmangave.paymentservice_backend.models.Payment;
 import com.piyushmangave.paymentservice_backend.models.PaymentStatus;
 import com.piyushmangave.paymentservice_backend.models.ProcessedWebhookEvent;
@@ -17,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.Date;
-import java.util.Optional;
+
 
 @Service
 public class PaymentWebhookService {
@@ -52,10 +54,6 @@ public class PaymentWebhookService {
             return false;
         }
 
-        if (simulationEnabled && "simulated_signature".equals(signature)) {
-            return true;
-        }
-
         try {
             return Utils.verifyWebhookSignature(payload, signature, webhookSecret);
         } catch (Exception e) {
@@ -70,59 +68,65 @@ public class PaymentWebhookService {
             throw new IllegalArgumentException("Invalid or missing Razorpay webhook signature");
         }
 
-        JSONObject eventJson = new JSONObject(payload);
-        String eventType = eventJson.optString("event", "payment_link.paid");
-        
-        JSONObject payloadObj = eventJson.optJSONObject("payload");
-        JSONObject entityObj = null;
-        
-        if (payloadObj != null) {
-            if (payloadObj.has("payment_link")) {
-                entityObj = payloadObj.getJSONObject("payment_link").getJSONObject("entity");
-            } else if (payloadObj.has("payment")) {
-                entityObj = payloadObj.getJSONObject("payment").getJSONObject("entity");
+        final JSONObject event;
+        final JSONObject link;
+        final String type;
+        try {
+            event = new JSONObject(payload);
+            type = event.getString("event");
+            if (!"payment_link.paid".equals(type) && !"payment_link.cancelled".equals(type)
+                    && !"payment_link.expired".equals(type)) {
+                return "Event ignored";
             }
+            link = event.getJSONObject("payload").getJSONObject("payment_link").getJSONObject("entity");
+            String id = link.getString("id");
+            Payment payment = paymentRepository.findByPaymentLinkId(id)
+                    .orElseThrow(() -> new IllegalArgumentException("Unknown payment link"));
+            if (!payment.getOrderId().toString().equals(link.getString("reference_id"))
+                    || !"INR".equals(link.getString("currency"))
+                    || !matchesAmount(payment, link.get("amount"))
+                    || ("payment_link.paid".equals(type) && !matchesAmount(payment, link.get("amount_paid")))) {
+                throw new IllegalArgumentException("Payment details do not match the order");
+            }
+            String eventId = event.optString("id", "");
+            return applyResult(payment, type, eventId.isBlank() ? type + "_" + id : eventId);
+        } catch (org.json.JSONException | NumberFormatException ex) {
+            throw new IllegalArgumentException("Malformed payment link event", ex);
         }
+    }
 
-        String providerEventId = eventJson.optString("id", null);
-        if (providerEventId == null || providerEventId.isBlank()) {
-            String paymentId = entityObj != null ? entityObj.optString("id", "") : "";
-            providerEventId = eventType + "_" + paymentId + "_" + System.currentTimeMillis();
+    private boolean matchesAmount(Payment payment, Object paise) {
+        return payment.getAmount().movePointRight(2).compareTo(new BigDecimal(paise.toString())) == 0;
+    }
+
+    @Transactional
+    public String simulate(Long orderId, boolean success) {
+        if (!simulationEnabled) {
+            throw new IllegalStateException("Simulation disabled");
         }
+        String id = "sim_plink_" + orderId;
+        Payment payment = paymentRepository.findByPaymentLinkId(id)
+                .filter(p -> orderId.equals(p.getOrderId()))
+                .orElseThrow(() -> new IllegalArgumentException("Unknown simulated payment"));
+        String type = success ? "payment_link.paid" : "payment_link.cancelled";
+        return applyResult(payment, type, type + "_" + id);
+    }
 
-        // Idempotency check: providerEventId
-        Optional<ProcessedWebhookEvent> existingEvent = processedWebhookEventRepository.findByProviderEventId(providerEventId);
-        if (existingEvent.isPresent()) {
-            System.out.println("Webhook event already processed: " + providerEventId);
+    // Called with the payment row locked. The amount is fixed when the link is created.
+    private String applyResult(Payment payment, String eventType, String providerEventId) {
+        boolean isSuccess = "payment_link.paid".equals(eventType);
+        PaymentStatus target = isSuccess ? PaymentStatus.SUCCESS : PaymentStatus.FAILURE;
+        if (payment.getStatus() == target) {
             return "Event already processed";
         }
-
-        String paymentLinkId = entityObj != null ? entityObj.optString("id", "") : "";
-        Long orderId = null;
-        Double amount = null;
-
-        if (entityObj != null) {
-            if (entityObj.has("reference_id")) {
-                try {
-                    orderId = Long.parseLong(entityObj.getString("reference_id"));
-                } catch (Exception ignored) {}
-            }
-            if (entityObj.has("amount")) {
-                amount = entityObj.getDouble("amount") / 100.0;
-            }
+        if (payment.getStatus() != PaymentStatus.PENDING) {
+            throw new IllegalArgumentException("Payment already finalized");
         }
-
-        if (orderId == null && eventJson.has("orderId")) {
-            orderId = eventJson.getLong("orderId");
+        if (processedWebhookEventRepository.findByProviderEventId(providerEventId).isPresent()) {
+            throw new IllegalArgumentException("Event ID already bound to another payment");
         }
-
-        if (orderId == null) {
-            throw new IllegalArgumentException("Unable to determine orderId from webhook payload");
-        }
-
-        boolean isSuccess = "payment_link.paid".equals(eventType) || "payment.captured".equals(eventType) || "payment_success".equals(eventType);
-
-        // Save idempotency record first
+        String paymentLinkId = payment.getPaymentLinkId();
+        Long orderId = payment.getOrderId();
         ProcessedWebhookEvent webhookEvent = new ProcessedWebhookEvent();
         webhookEvent.setProviderEventId(providerEventId);
         webhookEvent.setEventType(eventType);
@@ -132,15 +136,7 @@ public class PaymentWebhookService {
         webhookEvent.setProcessedAt(new Date());
         processedWebhookEventRepository.save(webhookEvent);
 
-        // Save Payment record
-        Payment payment = paymentRepository.findByOrderId(orderId).orElse(new Payment());
-        payment.setOrderId(orderId);
-        payment.setPaymentLinkId(paymentLinkId);
-        payment.setAmount(amount != null ? amount : 0.0);
-        payment.setStatus(isSuccess ? PaymentStatus.SUCCESS : PaymentStatus.FAILURE);
-        if (payment.getCreatedAt() == null) {
-            payment.setCreatedAt(new Date());
-        }
+        payment.setStatus(target);
         payment.setUpdatedAt(new Date());
         paymentRepository.save(payment);
 
@@ -148,13 +144,9 @@ public class PaymentWebhookService {
         String authToken = internalTokenService.generateInternalAdminToken();
         HttpHeaders headers = new HttpHeaders();
         headers.set("Authorization", authToken);
+        headers.set("X-Payment-Amount-INR", payment.getAmount().toPlainString());
         HttpEntity<String> requestEntity = new HttpEntity<>(headers);
 
-        String targetEndpoint = isSuccess ?
-                "http://paymentservice/../orderService/orders/" + orderId + "/payment-success" :
-                "http://paymentservice/../orderService/orders/" + orderId + "/payment-failed";
-
-        // Call Order Service via Eureka host "http://orderservice/orders/{orderId}/payment-success"
         String orderServiceUrl = "http://orderservice/orders/" + orderId + (isSuccess ? "/payment-success" : "/payment-failed");
 
         try {

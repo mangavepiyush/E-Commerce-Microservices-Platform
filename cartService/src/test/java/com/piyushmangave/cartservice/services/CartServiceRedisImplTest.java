@@ -1,5 +1,10 @@
 package com.piyushmangave.cartservice.services;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
+
+import java.math.BigDecimal;
+
 import com.piyushmangave.cartservice.dtos.cart.CheckoutRequestDto;
 import com.piyushmangave.cartservice.dtos.cart.CheckoutResponseDto;
 import com.piyushmangave.cartservice.dtos.orders.CreateOrderResponseDto;
@@ -163,7 +168,7 @@ public class CartServiceRedisImplTest {
         CreateOrderResponseDto orderResponseDto = new CreateOrderResponseDto();
         orderResponseDto.setId(50L);
         orderResponseDto.setStatus("PAYMENT_PENDING");
-        orderResponseDto.setTotalAmount(1000.0);
+        orderResponseDto.setTotalAmount(BigDecimal.valueOf(1000));
         orderResponseDto.setPaymentLink("https://pay");
 
         when(restTemplate.postForObject(
@@ -252,5 +257,16 @@ public class CartServiceRedisImplTest {
         requestDto.setCustomerName("Piyush");
         requestDto.setShippingAddress(shippingAddressDto);
         return requestDto;
+    }
+
+    @Test
+    void inventoryConflictRetainsAllItems() {
+        seedCartItem(1L, 100L, 100);
+        when(restTemplate.postForObject(eq("http://orderService/orders"), any(HttpEntity.class),
+                eq(CreateOrderResponseDto.class))).thenThrow(new HttpClientErrorException(HttpStatus.CONFLICT));
+        var error = assertThrows(HttpClientErrorException.class, () ->
+                cartService.checkout(1L, "user@example.com", createCheckoutRequest(), "Bearer test"));
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        assertEquals(100, cartService.getCart(1L).getItems().getFirst().getQuantity());
     }
 }

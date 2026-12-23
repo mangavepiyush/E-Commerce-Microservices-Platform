@@ -1,5 +1,7 @@
 package com.piyushmangave.orderservice.services;
 
+import java.math.BigDecimal;
+
 import com.piyushmangave.orderservice.clients.KafkaProducerClient;
 import com.piyushmangave.orderservice.dtos.inventory.InventoryReservationRequestDto;
 import com.piyushmangave.orderservice.dtos.orders.CreateOrderItemDto;
@@ -61,7 +63,7 @@ public class OrderServiceDBImpl implements OrderService {
 
         copyShippingAddress(order, requestDto.getShippingAddress());
 
-        double totalAmount = 0.0;
+        BigDecimal totalAmount = BigDecimal.ZERO;
         List<CreateOrderItemDto> reservedItems = new ArrayList<>();
 
         for (CreateOrderItemDto createOrderItemDto : requestDto.getOrderItems()) {
@@ -94,9 +96,14 @@ public class OrderServiceDBImpl implements OrderService {
 
             order.getOrderItems().add(orderItem);
 
-            totalAmount = totalAmount + (productResponseDto.getProduct().getPrice() * createOrderItemDto.getQuantity());
+            totalAmount = totalAmount.add(orderItem.getPriceAtPurchase().multiply(BigDecimal.valueOf(orderItem.getQuantity())));
         }
 
+        // Fail before reserving stock if the total cannot be represented in paise.
+        totalAmount = totalAmount.setScale(2);
+        if (totalAmount.signum() <= 0 || totalAmount.precision() > 18) {
+            throw new IllegalArgumentException("Invalid order total");
+        }
         try {
             for (CreateOrderItemDto createOrderItemDto : requestDto.getOrderItems()) {
                 reserveInventory(createOrderItemDto, authorizationHeader);
@@ -211,7 +218,7 @@ public class OrderServiceDBImpl implements OrderService {
     public Order processPaymentFailure(Long id, String authorizationHeader) throws OrderNotFoundException {
         Order order = getOrderById(id);
 
-        if (order.getOrderStatus().equals(OrderStatus.FAILED)) {
+        if (order.getOrderStatus().equals(OrderStatus.FAILED) || order.getOrderStatus().equals(OrderStatus.CANCELLED)) {
             System.out.println("Order #" + id + " is already FAILED. Returning idempotently.");
             return order;
         }
@@ -267,12 +274,19 @@ public class OrderServiceDBImpl implements OrderService {
         reservationRequestDto.setProductId(createOrderItemDto.getProductId());
         reservationRequestDto.setQuantity(createOrderItemDto.getQuantity());
 
-        restTemplate.postForObject(
+        Reservation response = restTemplate.postForObject(
                 "http://inventoryService/inventory/reservations",
                 createHttpEntity(reservationRequestDto, authorizationHeader),
-                String.class
+                Reservation.class
         );
+        if (response == null || !createOrderItemDto.getProductId().equals(response.productId())
+                || response.availableQuantity() == null || response.availableQuantity() < 0
+                || response.reservedQuantity() == null || response.reservedQuantity() < createOrderItemDto.getQuantity()) {
+            throw new IllegalStateException("Inventory did not acknowledge the reservation");
+        }
     }
+
+    public record Reservation(Long productId, Integer availableQuantity, Integer reservedQuantity) {}
 
     private void releaseReservedInventoryForCreateItems(
             List<CreateOrderItemDto> reservedItems,

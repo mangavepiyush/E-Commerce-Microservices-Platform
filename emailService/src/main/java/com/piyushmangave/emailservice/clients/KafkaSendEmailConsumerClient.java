@@ -47,7 +47,7 @@ public class KafkaSendEmailConsumerClient {
             Long orderId = jsonNode.has("orderId") ? jsonNode.get("orderId").asLong() : null;
             String userEmail = jsonNode.has("userEmail") ? jsonNode.get("userEmail").asText() : null;
             String status = jsonNode.has("status") ? jsonNode.get("status").asText() : "";
-            Double totalAmount = jsonNode.has("totalAmount") ? jsonNode.get("totalAmount").asDouble() : 0.0;
+            String totalAmount = jsonNode.has("totalAmount") ? jsonNode.get("totalAmount").asText() : "0.00";
 
             if (userEmail != null && !userEmail.isBlank()) {
                 EmailDto emailDto = new EmailDto();

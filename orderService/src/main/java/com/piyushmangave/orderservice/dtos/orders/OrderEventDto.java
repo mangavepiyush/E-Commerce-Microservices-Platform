@@ -1,5 +1,7 @@
 package com.piyushmangave.orderservice.dtos.orders;
 
+import java.math.BigDecimal;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -10,5 +12,5 @@ public class OrderEventDto {
     private Long userId;
     private String userEmail;
     private String status;
-    private Double totalAmount;
+    private BigDecimal totalAmount;
 }

@@ -1,5 +1,7 @@
 package com.piyushmangave.backendproject.controllers;
 
+import java.math.BigDecimal;
+
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.piyushmangave.backendproject.dtos.products.CreateProductRequestDto;
@@ -97,12 +99,12 @@ public class ProductControllerMvcTest {
         // Arrange
         CreateProductRequestDto requestDto = new CreateProductRequestDto();
         requestDto.setTitle("Iphone 16");
-        requestDto.setPrice(100000.0);
+        requestDto.setPrice(BigDecimal.valueOf(100000));
 
         Product product = new Product();
         product.setId(1L);
         product.setTitle("Iphone 16");
-        product.setPrice(100000.0);
+        product.setPrice(BigDecimal.valueOf(100000));
 
         when(productService.createProduct(any(Product.class)))
                 .thenReturn(product);
